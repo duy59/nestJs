@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { InjectModel } from '@nestjs/mongoose';
 import { User } from './schemas/user.schema';
 import { Model } from 'mongoose';
 import { hashPasswordHelper } from '@/helpers/util';
+import aqp from 'api-query-params';
+
 
 @Injectable()
 export class UsersService {
@@ -14,34 +16,111 @@ export class UsersService {
     
   ) {}
 
-  async create(createUserDto: CreateUserDto) {
-    try {
-      const {name , password , email} = createUserDto
-      const hashPassword = await hashPasswordHelper(password);  
-      const user = await this.userModel.create({
-        name, email, password: hashPassword
-      })
-      return {
-        _id : user._id
-      };
-    } catch (error) {
-      console.log(error)
+  isEmailExist = async(email : string) => {
+    const user = await this.userModel.exists({email : email})
+    if(user){
+      return true;
     }
+    return false;
+  }
+  async create(createUserDto: CreateUserDto) {
+    const {name , password , email} = createUserDto
+
+    // Check email exist
+    const isExist = await this.isEmailExist(email);
+    if(isExist){
+      throw new BadRequestException(`Email đã tồn tại: ${email}. Vui lòng sử dụng email khác!`);
+    }
+
+    // Hash password
+    const hashPassword = await hashPasswordHelper(password);  
+    
+    // Create user
+    const user = await this.userModel.create({
+      name, email, password: hashPassword
+    })
+    
+    return {
+      _id : user._id
+    };
   }
 
-  findAll() {
-    return `This action returns all users`;
+  async findAll(query : string, current : number , pageSize : number) {
+    const {filter , sort} = aqp(query);
+
+    if(filter.current) delete filter.current
+    if(filter.pageSize) delete filter.pageSize
+
+    filter.isActive = true;
+
+    if(current === 0){
+      throw new BadRequestException(`gia tri cua current phai lon hon 0`)
+    }
+
+    if(pageSize <= 0 || pageSize >= 100){
+      throw new BadRequestException("gia tri cua pageSize phai lon hon 0 va nho hon 100")
+    }
+
+    if(!current) current = 1;
+    if(!pageSize) pageSize = 10;
+
+    const totalItems = ((await this.userModel.find(filter)).length)
+    const totalPages = Math.ceil(totalItems / pageSize);
+    const skip = (current - 1) * (pageSize)
+
+    const result = await this.userModel
+                              .find(filter)
+                              .limit(pageSize)
+                              .skip(skip)
+                              .sort(sort as any)
+          
+    return {result , totalPages};
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} user`;
+  async findOne(id: string) {
+    const user = await this.userModel.findById(id);
+    if (!user) {
+      throw new BadRequestException(`Không tìm thấy user với id: ${id}`);
+    }
+    return user;
   }
 
-  update(id: number, updateUserDto: UpdateUserDto) {
-    return `This action updates a #${id} user`;
+  async findByEmail(email : string) {
+    return await this.userModel.findOne({email})
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} user`;
+  async update(id: string, updateUserDto: UpdateUserDto) {
+    const isExist = await this.isEmailExist(updateUserDto.email)
+    if(isExist){
+      throw new BadRequestException("email da ton tai trong he thong")
+    }
+    const user = await this.userModel.findByIdAndUpdate(
+      id, 
+      updateUserDto,
+      { new: true } // Trả về document sau khi update
+    );
+    
+    if (!user) {
+      throw new BadRequestException(`Không tìm thấy user với id: ${id}`);
+    }
+    
+    return user;
+  }
+
+  async remove(id: string) {
+    const user = await this.userModel.findByIdAndUpdate(
+      id,
+      {isActive : false},
+      {new : true}
+    );
+    
+    if (!user) {
+      throw new BadRequestException(`Không tìm thấy user với id: ${id}`);
+    }
+    
+    return {
+      message: `Đã xóa user với id: ${id}`,
+      deletedUser: user
+    };
   }
 }

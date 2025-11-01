@@ -9,3 +9,20 @@ export const hashPasswordHelper = async (plainPassword: string) => {
         throw error;
     }
 }
+
+export const comparePasswordHelper = async(plainPassword: string, hashPassword : string) => {
+    try {
+        // Kiểm tra input trước
+        if (!plainPassword || !hashPassword) {
+            console.log('===> Thiếu plainPassword hoặc hashPassword');
+            return false;
+        }
+        
+        const isMatch = await bcrypt.compare(plainPassword, hashPassword);
+        
+        return isMatch;
+    } catch (error) {
+        console.log('===> Lỗi khi compare password:', error);
+        return false; // Trả về false thay vì throw error
+    }
+}

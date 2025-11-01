@@ -29,7 +29,7 @@ export class User {
     @Prop({default: "LOCAL"})
     accountType: string;
 
-    @Prop({default: false})
+    @Prop({default: true})
     isActive: boolean;
 
     @Prop()
