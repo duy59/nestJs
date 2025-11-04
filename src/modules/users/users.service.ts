@@ -45,11 +45,14 @@ export class UsersService {
     };
   }
 
-  async findAll(query : string, current : number , pageSize : number) {
+  async findAll(query : string, page : number , limit : number) {
     const {filter , sort} = aqp(query);
 
-    if(filter.current) delete filter.current
-    if(filter.pageSize) delete filter.pageSize
+    if(filter.page) delete filter.page
+    if(filter.limit) delete filter.limit
+
+    let current = page;
+    let pageSize = limit;
 
     filter.isActive = true;
 
@@ -74,7 +77,10 @@ export class UsersService {
                               .skip(skip)
                               .sort(sort as any)
           
-    return {result , totalPages};
+    return {
+      result ,
+      totalPages
+    };
   }
 
   async findOne(id: string) {
