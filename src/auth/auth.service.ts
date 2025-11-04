@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/
 import { UsersService } from '@/modules/users/users.service';
 import { JwtService } from '@nestjs/jwt';
 import { comparePasswordHelper } from '@/helpers/util';
+import { CreateAuthDto } from './dto/create-auth.dto';
 
 
 @Injectable()
@@ -48,6 +49,10 @@ export class AuthService {
       },
       access_token: this.jwtService.sign(payload),
     };
+  }
+
+  handleRegister = async(registerDto : CreateAuthDto) => {
+    return await this.usersService.handleRegister(registerDto)
   }
 
 }

@@ -6,6 +6,10 @@ import { User } from './schemas/user.schema';
 import { Model } from 'mongoose';
 import { hashPasswordHelper } from '@/helpers/util';
 import aqp from 'api-query-params';
+import { CreateAuthDto } from '@/auth/dto/create-auth.dto';
+import { v4 as uuidv4 } from 'uuid';
+import dayjs from 'dayjs';
+
 
 
 @Injectable()
@@ -76,6 +80,8 @@ export class UsersService {
                               .limit(pageSize)
                               .skip(skip)
                               .sort(sort as any)
+                              
+                              
           
     return {
       result ,
@@ -84,7 +90,7 @@ export class UsersService {
   }
 
   async findOne(id: string) {
-    const user = await this.userModel.findById(id);
+    const user = await this.userModel.findById(id).select('-password'); ;
     if (!user) {
       throw new BadRequestException(`Không tìm thấy user với id: ${id}`);
     }
@@ -128,5 +134,39 @@ export class UsersService {
       message: `Đã xóa user với id: ${id}`,
       deletedUser: user
     };
+  }
+
+  async handleRegister(registerDto : CreateAuthDto){
+     const {email , password , name} = registerDto
+
+    // Check email exist
+    const isExist = await this.isEmailExist(email);
+    if(isExist){
+      throw new BadRequestException(`Email đã tồn tại: ${email}. Vui lòng sử dụng email khác!`);
+    }
+
+    // Hash password
+    const hashPassword = await hashPasswordHelper(password);  
+    
+    // Create user
+    const user = await this.userModel.create({
+      name, 
+      email, 
+      password: hashPassword,
+      isActive : false,
+      codeId : uuidv4(),
+      codeExpired : dayjs().add(1,'hours')
+    })
+
+    //tra ra phan hoi
+    return {
+      user : user
+    }
+
+    //send Email 
+    
+    return {
+      _id : user._id
+    };  
   }
 }
